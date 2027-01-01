@@ -1,0 +1,38 @@
+# Reads the real source code of the manga/anime source libraries so the Kotlin host can be written against
+# what actually exists, not against memory. Changes nothing in your app. Run it once from the Actions tab.
+name: Read source-library APIs
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect
+        run: |
+          mkdir -p out && cd out
+          get() { git clone --depth 1 "https://github.com/$1.git" "$2" >/dev/null 2>&1 || echo "CLONE FAILED $1" >> report.txt; }
+          get KotatsuApp/kotatsu-parsers kp
+          get mihonapp/mihon mihon
+          get keiyoushi/extensions-lib el
+          get recloudstream/cloudstream cs
+          {
+            echo "=== kotatsu-parsers latest commit / tags ==="
+            git -C kp log -1 --format='%H %cd' 2>&1 | head -2
+            git ls-remote --tags https://github.com/KotatsuApp/kotatsu-parsers.git 2>&1 | tail -5
+            echo "=== kotatsu build.gradle(.kts) ==="; cat kp/build.gradle* 2>&1 | head -80
+            echo "=== kotatsu MangaLoaderContext ==="; find kp -name 'MangaLoaderContext.kt' -exec cat {} \;
+            echo "=== kotatsu MangaParser (head) ==="; find kp -name 'MangaParser.kt' -exec sed -n 1,140p {} \;
+            echo "=== kotatsu model files ==="; find kp -path '*model*' -name '*.kt' | head -60
+            echo "=== kotatsu source enum (head) ==="; find kp -name 'MangaParserSource.kt' -exec sed -n 1,40p {} \;
+            echo "=== kotatsu Manga.kt / MangaChapter.kt / MangaPage.kt ==="
+            for f in Manga.kt MangaChapter.kt MangaPage.kt MangaListFilter.kt SortOrder.kt; do find kp -name $f -exec cat {} \; ; done
+            echo "=== mihon source-api tree ==="; find mihon -path '*source-api*' -name '*.kt' | head -80
+            echo "=== extensions-lib tree ==="; find el -name '*.kt' | head -80; cat el/build.gradle* 2>&1 | head -40
+            echo "=== cloudstream library tree (head) ==="; find cs/library -name '*.kt' | head -60
+            echo "=== cloudstream MainAPI ==="; find cs -name 'MainAPI.kt' -exec sed -n 1,200p {} \;
+          } > report.txt 2>&1
+          wc -c report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-report
+          path: out/report.txt
