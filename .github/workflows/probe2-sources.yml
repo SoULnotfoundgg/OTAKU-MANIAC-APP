@@ -1,0 +1,49 @@
+# Second read-only step: packs the exact source files I need into one download. Changes nothing in your app.
+name: Pack source-library files
+on:
+  workflow_dispatch:
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect
+        run: |
+          mkdir -p out/pack && cd out
+          get() { git clone --depth 1 "https://github.com/$1.git" "$2" >/dev/null 2>&1 || echo "CLONE FAILED $1" >> pack/NOTES.txt; }
+          get KotatsuApp/kotatsu-parsers kp
+          get KotatsuApp/Kotatsu kapp
+          get mihonapp/mihon mihon
+          get keiyoushi/extensions-lib el
+          mkdir -p pack/kp pack/kapp pack/mihon pack/el
+          cp -r kp/src/main/kotlin/org/koitharu/kotatsu/parsers/config pack/kp/ 2>/dev/null
+          cp -r kp/src/main/kotlin/org/koitharu/kotatsu/parsers/bitmap pack/kp/ 2>/dev/null
+          cp -r kp/src/main/kotlin/org/koitharu/kotatsu/parsers/model pack/kp/ 2>/dev/null
+          cp -r kp/src/main/kotlin/org/koitharu/kotatsu/parsers/exception pack/kp/ 2>/dev/null
+          cp kp/src/main/kotlin/org/koitharu/kotatsu/parsers/*.kt pack/kp/ 2>/dev/null
+          cp kp/gradle/libs.versions.toml pack/kp/ 2>/dev/null
+          cp kp/settings.gradle* pack/kp/ 2>/dev/null
+          find kp -name 'MangaSourceParser*.kt' -exec cp {} pack/kp/ \; 2>/dev/null
+          find kp -path '*ksp*' -name '*.kt' | head -20 | while read f; do cp "$f" pack/kp/ksp_$(basename "$f"); done
+          find kp -path '*site/mangadex*' -name '*.kt' | head -5 | while read f; do cp "$f" pack/kp/$(basename "$f"); done
+          find kapp -name 'MangaLoaderContextImpl.kt' -exec cp {} pack/kapp/ \;
+          find kapp -name '*Bitmap*Wrapper*.kt' -exec cp {} pack/kapp/ \;
+          find kapp -name 'MangaSourceConfigImpl*.kt' -o -name 'SourceSettings.kt' | while read f; do cp "$f" pack/kapp/; done
+          find kapp -name 'build.gradle*' -maxdepth 2 -exec cp {} pack/kapp/ \;
+          cp kapp/gradle/libs.versions.toml pack/kapp/ 2>/dev/null
+          cp -r mihon/source-api pack/mihon/ 2>/dev/null
+          find mihon -path '*network*' -name '*.kt' -not -path '*test*' | head -30 | while read f; do cp "$f" pack/mihon/net_$(basename "$f"); done
+          cp -r el/library pack/el/ 2>/dev/null
+          cp el/gradle/libs.versions.toml pack/el/ 2>/dev/null
+          echo "=== jitpack check for kotatsu-parsers 4d1e521aef ===" >> pack/NOTES.txt
+          curl -s --max-time 60 "https://jitpack.io/api/builds/com.github.KotatsuApp/kotatsu-parsers/4d1e521aef" >> pack/NOTES.txt 2>&1
+          echo >> pack/NOTES.txt
+          echo "=== jitpack check for keiyoushi extensions-lib ===" >> pack/NOTES.txt
+          curl -s --max-time 60 "https://jitpack.io/api/builds/com.github.keiyoushi/extensions-lib" | head -c 1500 >> pack/NOTES.txt 2>&1
+          find pack -type f | wc -l
+          du -sh pack
+      - name: Zip
+        run: cd out && zip -qr sources-pack.zip pack && ls -la sources-pack.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-pack
+          path: out/sources-pack.zip
