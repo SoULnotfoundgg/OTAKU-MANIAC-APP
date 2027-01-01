@@ -1,3 +1,5 @@
+# Builds OTAKU MANIAC.apk in the cloud from the project zip that sits in the repository root.
+# Run it: GitHub > Actions > "Build APK" > Run workflow. It also runs by itself when a new zip is uploaded.
 name: Build APK
 
 on:
@@ -25,6 +27,7 @@ jobs:
         with:
           node-version: '22'
 
+      # Android SDK pieces that cordova-android 15 asks for (licences are accepted by this action)
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 build-tools;35.0.0'
@@ -52,6 +55,18 @@ jobs:
           cordova plugin add ./local-plugins/mm
           cordova prepare android
 
+      - name: Use my saved signing key (optional)
+        env:
+          KS: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+            echo "Using the saved key, so this build can link with Anime Vortex and install over older builds."
+          else
+            echo "No saved key: this build gets a fresh key, so linking with Anime Vortex will say not trusted."
+          fi
+
       - name: Build the debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: cordova build android --debug --gradleArg="--console=plain"
@@ -67,6 +82,7 @@ jobs:
           name: OTAKU-MANIAC-apk
           path: OTAKU-MANIAC.apk
 
+      # a release page gives a direct .apk download link that works from the phone browser
       - name: Publish a release page with the APK
         env:
           GH_TOKEN: ${{ github.token }}
