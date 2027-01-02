@@ -55,6 +55,12 @@ jobs:
           cordova plugin add ./local-plugins/mm
           cordova prepare android
 
+      - name: Show the Kotlin setup (for fixing build problems)
+        run: |
+          cd "$(find . -maxdepth 3 -name platforms -type d | head -1)/android" 2>/dev/null || true
+          grep -rn -i "kotlin" build.gradle app/build.gradle 2>/dev/null | head -30 || true
+          ls app/cordova-plugin-mangamaniac 2>/dev/null || true
+
       - name: Use my saved signing key (optional)
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
