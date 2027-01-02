@@ -63,6 +63,8 @@ jobs:
           rm -f $A/java/com/mangamaniac/app/*.kt
           mkdir -p $A/kotlin/com/mangamaniac/app
           cp local-plugins/mm/src/android/*.kt $A/kotlin/com/mangamaniac/app/
+          cp -r local-plugins/mm/src/android/mihon/. $A/kotlin/
+          echo "Kotlin files in place: $(find $A/kotlin -name '*.kt' | wc -l)"
           ls -la $A/kotlin/com/mangamaniac/app
           ls platforms/android/app/cordova-plugin-mangamaniac 2>/dev/null || true
           grep -n "mm.gradle\|mangamaniac" platforms/android/app/build.gradle || true
