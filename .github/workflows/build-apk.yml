@@ -55,6 +55,18 @@ jobs:
           cordova plugin add ./local-plugins/mm
           cordova prepare android
 
+      - name: Put the Kotlin files where Kotlin looks
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          A=platforms/android/app/src/main
+          echo "Kotlin files found after the plugin install:"; find platforms/android/app -name '*.kt' -print || true
+          rm -f $A/java/com/mangamaniac/app/*.kt
+          mkdir -p $A/kotlin/com/mangamaniac/app
+          cp local-plugins/mm/src/android/*.kt $A/kotlin/com/mangamaniac/app/
+          ls -la $A/kotlin/com/mangamaniac/app
+          ls platforms/android/app/cordova-plugin-mangamaniac 2>/dev/null || true
+          grep -n "mm.gradle\|mangamaniac" platforms/android/app/build.gradle || true
+
       - name: Show the Kotlin setup (for fixing build problems)
         run: |
           cd "$(find . -maxdepth 3 -name platforms -type d | head -1)/android" 2>/dev/null || true
